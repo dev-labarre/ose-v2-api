@@ -1,8 +1,9 @@
-.PHONY: setup install clean extract fetch_ratios features train explain eval classifications ablate report test all help
+.PHONY: setup install clean extract fetch_ratios features train explain eval classifications ablate report test check-env all help
 
 # Default Python version
 PYTHON_VERSION := 3.10.6
 VENV_NAME := ose-env
+OSE_V2_PATH ?= ../ose-v2
 
 help:
 	@echo "OSE - Business Opportunity Classifier"
@@ -40,11 +41,11 @@ setup:
 install:
 	@echo "📚 Installing dependencies..."
 	@if command -v pyenv > /dev/null 2>&1 && pyenv versions | grep -q $(VENV_NAME); then \
-		eval "$$(pyenv init -)" && pyenv activate $(VENV_NAME) && python -m pip install --upgrade pip && pip install -r requirements.txt; \
+		eval "$$(pyenv init -)" && pyenv activate $(VENV_NAME) && python -m pip install --upgrade pip && pip install -e $(OSE_V2_PATH) && pip install -r requirements.txt; \
 	elif [ -d "$(VENV_NAME)" ]; then \
-		$(VENV_NAME)/bin/pip install --upgrade pip && $(VENV_NAME)/bin/pip install -r requirements.txt; \
+		$(VENV_NAME)/bin/pip install --upgrade pip && $(VENV_NAME)/bin/pip install -e $(OSE_V2_PATH) && $(VENV_NAME)/bin/pip install -r requirements.txt; \
 	else \
-		python3 -m pip install --upgrade pip && pip install -r requirements.txt; \
+		python3 -m pip install --upgrade pip && pip install -e $(OSE_V2_PATH) && pip install -r requirements.txt; \
 	fi
 	@echo "✅ Dependencies installed"
 
@@ -174,6 +175,34 @@ test:
 		python3 -m pytest src/tests -v; \
 	fi
 	@echo "✅ Test suite completed"
+
+check-env:
+	@echo "🔍 Validating ose-v2 editable install and data paths..."
+	@if command -v pyenv > /dev/null 2>&1 && pyenv versions | grep -q $(VENV_NAME); then \
+		eval "$$(pyenv init -)" && pyenv activate $(VENV_NAME) && python - <<'PY'; \
+	elif [ -d "$(VENV_NAME)" ]; then \
+		$(VENV_NAME)/bin/python - <<'PY'; \
+	else \
+		python3 - <<'PY'; \
+	fi
+from pathlib import Path
+import os, sys
+
+print("→ Checking import of src.pipeline.builder")
+try:
+    import src.pipeline.builder as builder  # type: ignore
+    print("✓ Import ok")
+except Exception as exc:  # pragma: no cover
+    sys.exit(f"❌ Import failed: {exc}")
+
+data_root = os.getenv("OSE_DATA_DIR")
+if data_root:
+    features = Path(data_root) / "features" / "features.parquet"
+    print(f"OSE_DATA_DIR={data_root} | features exists: {features.exists()}")
+else:
+    print("OSE_DATA_DIR not set (using default data folder)")
+PY
+	@echo "✅ Environment check completed"
 
 all: clean extract features train explain eval classifications ablate report
 	@echo "✅ Full pipeline completed!"

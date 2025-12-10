@@ -33,6 +33,15 @@ async def lifespan(app: FastAPI):
     try:
         # Pre-load model and features on startup
         logger.info("Loading model and features...")
+        logger.info(
+            "Artifact root: %s | Data root: %s",
+            service.artifact_root,
+            service.data_root
+        )
+        if not service.features_path.exists():
+            logger.warning(
+                "Expected features at %s (set OSE_DATA_DIR to override)", service.features_path
+            )
         service.ensure_loaded()
         logger.info("✓ Model and features loaded successfully")
     except Exception as e:

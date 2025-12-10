@@ -8,7 +8,7 @@ import joblib
 import json
 import os
 
-# Add project root to path
+# Add project root to path for local imports; ose-v2 modules are expected to be installed via pip -e
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
@@ -28,7 +28,9 @@ class PredictionService:
         """
         self.model_suffix = model_suffix or os.getenv("OSE_MODEL_SUFFIX", "")
         self.project_root = PROJECT_ROOT
-        self.features_path = self.project_root / "data" / "features" / "features.parquet"
+        self.data_root = Path(os.getenv("OSE_DATA_DIR", self.project_root / "data"))
+        self.artifact_root = Path(os.getenv("OSE_ARTIFACT_DIR", self.project_root))
+        self.features_path = self.data_root / "features" / "features.parquet"
         
         # Lazy loading - will be loaded on first use
         self._preprocessor = None
@@ -42,7 +44,8 @@ class PredictionService:
         if self._model is None:
             try:
                 self._preprocessor, self._model, self._feature_names = load_inference_artifacts(
-                    suffix=self.model_suffix
+                    suffix=self.model_suffix,
+                    root=self.artifact_root
                 )
                 self._model_info = {
                     "model_type": type(self._model).__name__,
@@ -68,7 +71,7 @@ class PredictionService:
                     self._df_features["siren"] = self._df_features["siren"].astype(str)
                 
                 # Merge labels to get article_count (needed for shrinkage logic)
-                labels_path = self.project_root / "data" / "labels" / "labels.parquet"
+                labels_path = self.data_root / "labels" / "labels.parquet"
                 if labels_path.exists():
                     df_labels = pd.read_parquet(labels_path)
                     df_labels["siren"] = df_labels["siren"].astype(str)

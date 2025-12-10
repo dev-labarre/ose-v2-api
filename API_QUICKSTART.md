@@ -2,9 +2,12 @@
 
 ## 🚀 Getting Started in 3 Steps
 
-### 1. Install Dependencies
+### 1. Install Dependencies (editable ose-v2 + API)
 
 ```bash
+# from ose-v2-api/ folder
+python -m venv .venv && source .venv/bin/activate  # optional but recommended
+pip install -e ../ose-v2    # install pipeline package
 pip install -r requirements.txt
 ```
 
@@ -89,6 +92,13 @@ The API needs these files to work:
 - `inference/preprocess{SUFFIX}.joblib`
 - `inference/feature_list{SUFFIX}.json`
 - `data/features/features.parquet`
+
+You can reuse artifacts produced by `ose-v2` by pointing the API to that repo:
+
+```bash
+export OSE_DATA_DIR=/path/to/ose-v2/data          # features, labels, raw_json
+export OSE_ARTIFACT_DIR=/path/to/ose-v2           # models/, inference/
+```
 
 ## 🐳 Production Deployment
 

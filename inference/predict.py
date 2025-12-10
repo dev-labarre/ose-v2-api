@@ -12,10 +12,18 @@ import joblib
 import json
 from typing import Union, List, Dict, Optional
 
-# Ensure project root is importable
+# Ensure project root is importable for local runs
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
+
+# Allow overriding artifact/data roots when running the API against ose-v2 outputs
+def _artifact_root() -> Path:
+    return Path(os.getenv("OSE_ARTIFACT_DIR", PROJECT_ROOT))
+
+
+def _data_root() -> Path:
+    return Path(os.getenv("OSE_DATA_DIR", _artifact_root() / "data"))
 
 
 def resolve_suffix(explicit_suffix: Optional[str] = None) -> str:
@@ -26,9 +34,9 @@ def resolve_suffix(explicit_suffix: Optional[str] = None) -> str:
     return env_suffix
 
 
-def load_inference_artifacts(suffix: Optional[str] = None):
+def load_inference_artifacts(suffix: Optional[str] = None, root: Optional[Path] = None):
     """Load all inference artifacts."""
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = Path(root) if root else _artifact_root()
     resolved_suffix = resolve_suffix(suffix)
     
     preprocessor_path = project_root / 'inference' / f'preprocess{resolved_suffix}.joblib'
@@ -122,20 +130,21 @@ def predict_all_and_rank(
     Predict for all companies, apply low-evidence shrinkage, and save
     top/bottom rankings to JSON.
     """
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = _artifact_root()
+    data_root = _data_root()
     reports_dir = Path(output_dir) if output_dir else project_root / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
 
     # Paths
-    features_path = project_root / "data" / "features" / "features.parquet"
-    labels_path = project_root / "data" / "labels" / "labels.parquet"
-    company_basic_path = project_root / "data" / "raw_json" / "01_company_basic_info.json"
+    features_path = data_root / "features" / "features.parquet"
+    labels_path = data_root / "labels" / "labels.parquet"
+    company_basic_path = data_root / "raw_json" / "01_company_basic_info.json"
 
     if not features_path.exists():
         raise FileNotFoundError(f"Features file not found: {features_path}")
 
     # Load artifacts and data
-    preprocessor, model, feature_names = load_inference_artifacts()
+    preprocessor, model, feature_names = load_inference_artifacts(root=project_root)
     df_features = pd.read_parquet(features_path)
 
     # Ensure SIREN is string
